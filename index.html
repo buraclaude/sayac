@@ -16,36 +16,41 @@
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75,900&family=Outfit:wght@400;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: silent, focused study timer
-   IDEA: a stadium shot clock — only the digits
-   PICTURE: huge white condensed digits on near-black
-   COLOUR and TYPE: #121212, white, coral when done; Archivo condensed 900
+   IDEA: a stadium shot clock — only the digits; breaks flip to daylight
+   PICTURE: huge condensed digits; white screen with black digits on break
+   COLOUR and TYPE: #121212 / white, coral when done; Archivo condensed 900
    LAYOUT: digits centred full screen, small home button top-left opens a panel */
 :root{color-scheme:dark;--bg:#121212;--ink:#fff;--mut:#9a9a9a;--ac:#ff5a4e;--line:#2a2a2a;--panel:#1b1b1b;--big:#8f5cff}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;transition:background .6s,color .6s}
+body.brk{--bg:#fff;--ink:#000;--mut:#555}
+body.alarm{animation:flash .5s steps(1) infinite}
+@keyframes flash{50%{background:var(--ac)}}
 .stage{position:fixed;inset:0;display:grid;place-items:center;cursor:pointer;user-select:none;-webkit-user-select:none}
 .time{font-family:Archivo,"Arial Narrow",Impact,sans-serif;font-weight:900;font-stretch:75%;font-variation-settings:"wdth" 75;font-size:min(27vw,48vh);line-height:1;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap;transition:opacity .3s}
 .paused .time{opacity:.45}
 .done .time{color:var(--ac);opacity:1}
-.hint{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));text-align:center;color:var(--mut);font-size:14px;pointer-events:none;transition:opacity .4s}
+.hint{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));text-align:center;color:var(--mut);font-size:15px;pointer-events:none;transition:opacity .4s}
 .running .hint{opacity:0}
 .home{position:fixed;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));width:44px;height:44px;border-radius:12px;border:0;background:transparent;color:#5a5a5a;display:grid;place-items:center;cursor:pointer;z-index:5}
+.brk .home{color:#aaa}
 .home:hover,.home:focus-visible{color:#ddd;background:#1f1f1f}
 .home svg{width:22px;height:22px}
 button:focus-visible,input:focus-visible{outline:3px solid var(--big);outline-offset:2px}
 
-.panel{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:10}
+.panel{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:10;color:#fff}
 .panel.open{display:block}
 .sheet{position:absolute;top:0;left:0;bottom:0;width:min(420px,100%);background:var(--panel);padding:max(18px,env(safe-area-inset-top)) 20px 24px max(20px,env(safe-area-inset-left));overflow-y:auto}
 .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
 h2{font-size:20px;margin:0}
 h3{font-size:16px;margin:22px 0 10px}
 .x{width:44px;height:44px;border:0;border-radius:12px;background:#262626;color:#fff;font-size:22px;cursor:pointer}
-.info{color:var(--mut);margin:0 0 4px;font-size:15px}
+.info{color:#9a9a9a;margin:0 0 4px;font-size:15px}
 .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
 .btn{min-height:46px;padding:0 18px;border-radius:999px;border:2px solid var(--ac);background:var(--ac);color:#fff;font:600 16px Outfit,sans-serif;cursor:pointer}
 .btn.ghost{background:transparent;border-color:#3a3a3a}
+.btn[hidden]{display:none}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;align-items:end;height:150px}
 .d{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
 .bar{width:100%;border-radius:6px 6px 3px 3px;background:#333}
@@ -53,14 +58,14 @@ h3{font-size:16px;margin:22px 0 10px}
 .d.past .bar{opacity:.45}
 .d.mega .bar{background:var(--big)}
 .d b{font-size:13px;white-space:nowrap}
-.d span{font-size:13px;color:var(--mut)}
+.d span{font-size:13px;color:#9a9a9a}
 .d.today span{color:#fff;font-weight:600}
 .cyc{display:flex;gap:6px;margin:16px 0 8px}
 .cyc i{flex:1;height:8px;border-radius:4px;background:var(--line)}
 .cyc i.on{background:var(--ac)}
 label{display:block;font-size:15px;margin-bottom:6px}
 input{font:16px Outfit,sans-serif;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #3a3a3a;background:#121212;color:#fff}
-.note{color:var(--mut);font-size:14px;margin:6px 0 0}
+.note{color:#9a9a9a;font-size:14px;margin:6px 0 0}
 </style>
 </head>
 <body>
@@ -78,8 +83,11 @@ input{font:16px Outfit,sans-serif;min-height:44px;padding:0 12px;border-radius:1
     <div class="top"><h2 id="ptitle">Bugün</h2><button class="x" id="close" aria-label="Kapat">×</button></div>
     <p class="info" id="clock"></p>
     <p class="info" id="today"></p>
+    <p class="info" id="next"></p>
     <div class="btns">
       <button class="btn" id="toggle">Başlat</button>
+      <button class="btn ghost" id="skip" hidden>Molayı bitir</button>
+      <button class="btn ghost" id="test">Alarmı dene</button>
       <button class="btn ghost" id="reset">Bugünü sıfırla</button>
       <button class="btn ghost" id="fs">Tam ekran</button>
     </div>
@@ -93,12 +101,14 @@ input{font:16px Outfit,sans-serif;min-height:44px;padding:0 12px;border-radius:1
     <label for="anchor">4 haftalık döngünün başladığı pazartesi</label>
     <input type="date" id="anchor">
     <p class="note" id="anote"></p>
+    <p class="note">Her 1 saat çalışmadan sonra 30 dakika mola verilir. Alarmın duyulması için sayfa açık kalmalı ve telefonun sesi açık olmalı.</p>
   </div>
 </div>
 
 <script>
 {
 const OFF = 4*3600e3, DAY = 864e5;          // Azerbaycan: UTC+4, yaz saati yok
+const WORK = 3600e3, BREAK = 30*60e3;       // 1 saat çalışma, 30 dk mola
 const NAMES = ['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];
 const LONG = ['Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi','Pazar'];
 const $ = id => document.getElementById(id);
@@ -112,6 +122,8 @@ const dow = d => ((d + 3) % 7 + 7) % 7;      // 0 = Pazartesi
 const dayFromISO = s => Math.floor(Date.parse(s + 'T00:00:00Z') / DAY);
 const isoFromDay = d => new Date(d * DAY).toISOString().slice(0,10);
 if (!st.anchor) st.anchor = '2026-11-23';
+if (!st.mode) st.mode = 'study';
+if (st.chunk == null) st.chunk = WORK;
 
 const cycleWeek = d => ((Math.floor((d - dayFromISO(st.anchor)) / 7) % 4) + 4) % 4;
 const budgetH = d => (dow(d) === 6 && cycleWeek(d) === 3) ? 12 : dow(d) + 1;
@@ -119,10 +131,49 @@ const budgetH = d => (dow(d) === 6 && cycleWeek(d) === 3) ? 12 : dow(d) + 1;
 const fmt = ms => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
-  return h + ':' + String(m).padStart(2,'0') + ':' + String(x).padStart(2,'0');
+  return (h ? h + ':' + String(m).padStart(2,'0') : String(m)) + ':' + String(x).padStart(2,'0');
 };
-const remaining = now => st.running ? st.left - (now - st.since) : st.left;
+const fmtH = ms => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return Math.floor(s/3600) + ':' + String(Math.floor(s%3600/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+};
+const el = now => st.running ? now - st.since : 0;
 
+/* ---------- Ses ---------- */
+let ctx = null, ring = null;
+function audio(){
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume();
+  } catch(e){}
+  return ctx;
+}
+function beep(f, t0, dur, vol){
+  const c = ctx; if (!c) return;
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = 'square'; o.frequency.value = f;
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(vol, t0 + .01);
+  g.gain.setValueAtTime(vol, t0 + dur - .02);
+  g.gain.linearRampToValueAtTime(0, t0 + dur);
+  o.connect(g).connect(c.destination); o.start(t0); o.stop(t0 + dur);
+}
+function alarmBurst(){
+  if (!audio()) return;
+  const t = ctx.currentTime;
+  for (let i = 0; i < 4; i++) { beep(1046, t + i*.25, .12, 1); beep(1568, t + i*.25 + .12, .12, 1); }
+}
+function startRing(){
+  stopRing(); alarmBurst();
+  let n = 0;
+  ring = setInterval(() => { alarmBurst(); if (++n > 120) stopRing(); }, 1500);
+  try { navigator.vibrate && navigator.vibrate([500,200,500,200,500]); } catch(e){}
+}
+function stopRing(){ if (ring) clearInterval(ring); ring = null; }
+function chime(){ if (!audio()) return; const t = ctx.currentTime; beep(660, t, .25, .5); beep(880, t + .3, .4, .5); }
+
+/* ---------- Ekranı açık tut ---------- */
 let wake = null;
 async function keepAwake(on){
   try {
@@ -134,7 +185,8 @@ async function keepAwake(on){
 function ensureDay(now){
   const d = bakuDay(now);
   if (st.day !== d) {
-    st.day = d; st.left = budgetH(d) * 3600e3; st.running = false; st.since = 0;
+    stopRing();
+    Object.assign(st, { day: d, left: budgetH(d) * 3600e3, running: false, since: 0, chunk: WORK, mode: 'study', alarm: false, breakEnd: 0 });
     save(); renderWeek();
   }
 }
@@ -153,52 +205,85 @@ function renderWeek(){
     `12 saatlik pazar: ${isoFromDay(today + toBig).split('-').reverse().join('.')} (${toBig} gün sonra)`;
 }
 
+function step(now){
+  // Çalışma: 1 saat dolunca molaya geç
+  if (st.mode === 'study' && st.running) {
+    const e = el(now);
+    if (e >= st.left) { st.left = 0; st.running = false; keepAwake(false); save(); chime(); return; }
+    if (e >= st.chunk) {
+      const at = st.since + st.chunk;
+      st.left -= st.chunk; st.chunk = WORK; st.running = false;
+      st.mode = 'break'; st.breakEnd = at + BREAK; save(); chime();
+    }
+  }
+  // Mola bitti: alarm
+  if (st.mode === 'break' && now >= st.breakEnd) {
+    st.mode = 'study'; st.alarm = true; save(); startRing();
+  }
+}
+
 function tick(){
   const now = Date.now();
   ensureDay(now);
-  let left = remaining(now);
-  if (left <= 0 && st.running) {
-    st.left = 0; st.running = false; save(); left = 0; keepAwake(false);
-    try { navigator.vibrate && navigator.vibrate([300,150,300]); } catch(e){}
-  }
-  $('time').textContent = fmt(left);
+  step(now);
+  const brk = st.mode === 'break';
+  const left = st.left - el(now);
+  $('time').textContent = brk ? fmt(st.breakEnd - now) : fmtH(left);
+  document.body.classList.toggle('brk', brk);
+  document.body.classList.toggle('alarm', !!st.alarm);
+  document.body.classList.toggle('running', !!st.running || brk);
   const stage = $('stage');
-  stage.classList.toggle('done', left <= 0);
-  stage.classList.toggle('paused', !st.running && left > 0);
-  document.body.classList.toggle('running', !!st.running);
-  $('hint').textContent = left <= 0 ? 'Bugünlük süre bitti · gece yarısı yenilenir' : 'Başlatmak için dokun';
+  stage.classList.toggle('done', !brk && left <= 0);
+  stage.classList.toggle('paused', !brk && !st.running && left > 0);
+  $('hint').textContent = st.alarm ? 'Mola bitti! Alarmı kapatıp başlamak için dokun' :
+    left <= 0 ? 'Bugünlük süre bitti · gece yarısı yenilenir' : 'Başlatmak için dokun';
   $('toggle').textContent = st.running ? 'Duraklat' : 'Başlat';
+  $('toggle').hidden = brk;
   $('toggle').disabled = left <= 0;
+  $('skip').hidden = !brk;
   $('ptitle').textContent = LONG[dow(st.day)];
-  $('today').textContent = `Bugünkü süre: ${budgetH(st.day)} saat · kalan ${fmt(left)}`;
+  $('today').textContent = `Bugünkü süre: ${budgetH(st.day)} saat · kalan ${fmtH(left)}`;
+  $('next').textContent = brk ? `Moladasın · ${fmt(st.breakEnd - now)} sonra alarm çalacak` :
+    left > st.chunk - el(now) ? `Sonraki molaya ${fmt(st.chunk - el(now))} çalışma var` : 'Bugün başka mola yok';
   const b = new Date(now + OFF);
   $('clock').textContent = 'Bakü saati ' + [b.getUTCHours(),b.getUTCMinutes(),b.getUTCSeconds()].map(v=>String(v).padStart(2,'0')).join(':');
 }
 
 function toggle(){
+  audio();
   const now = Date.now();
-  if (st.running) { st.left = remaining(now); st.running = false; keepAwake(false); }
-  else if (st.left > 0) { st.running = true; st.since = now; keepAwake(true); }
+  if (st.alarm) { stopRing(); st.alarm = false; }
+  else if (st.mode === 'break') return;
+  else if (st.running) { const e = el(now); st.left -= e; st.chunk -= e; st.running = false; keepAwake(false); save(); tick(); return; }
+  if (st.left > 0) { st.running = true; st.since = now; keepAwake(true); }
   save(); tick();
 }
 
 $('stage').addEventListener('click', toggle);
 $('toggle').addEventListener('click', toggle);
+$('skip').addEventListener('click', () => { audio(); st.breakEnd = Date.now(); tick(); });
+$('test').addEventListener('click', () => { audio(); alarmBurst(); });
 document.addEventListener('keydown', e => {
   if (e.code === 'Space' && !$('panel').classList.contains('open')) { e.preventDefault(); toggle(); }
   if (e.key === 'Escape') $('panel').classList.remove('open');
 });
-$('home').addEventListener('click', () => { renderWeek(); tick(); $('panel').classList.add('open'); });
+$('home').addEventListener('click', () => { audio(); renderWeek(); tick(); $('panel').classList.add('open'); });
 $('close').addEventListener('click', () => $('panel').classList.remove('open'));
 $('panel').addEventListener('click', e => { if (e.target.id === 'panel') $('panel').classList.remove('open'); });
-$('reset').addEventListener('click', () => { st.left = budgetH(st.day) * 3600e3; st.running = false; keepAwake(false); save(); tick(); });
+$('reset').addEventListener('click', () => {
+  stopRing();
+  Object.assign(st, { left: budgetH(st.day) * 3600e3, running: false, chunk: WORK, mode: 'study', alarm: false, breakEnd: 0 });
+  keepAwake(false); save(); tick();
+});
 $('fs').addEventListener('click', async () => {
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
     else await document.documentElement.requestFullscreen();
   } catch(e){ $('anote').textContent = 'Tam ekran bu görünümde desteklenmiyor.'; }
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && st.running) keepAwake(true); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && (st.running || st.mode === 'break')) keepAwake(true);
+});
 
 $('anchor').value = st.anchor;
 $('anchor').addEventListener('change', e => {
@@ -208,6 +293,7 @@ $('anchor').addEventListener('change', e => {
   st.anchor = v; st.day = null; save(); tick();
 });
 
+if (st.alarm) st.alarm = false;            // yeniden açılışta sessiz başla
 tick();
 setInterval(tick, 1000);
 }
