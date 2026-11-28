@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sayaç</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sayaç">
+<meta name="theme-color" content="#121212">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75,900&family=Outfit:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: silent, focused study timer
+   IDEA: a stadium shot clock — only the digits
+   PICTURE: huge white condensed digits on near-black
+   COLOUR and TYPE: #121212, white, coral when done; Archivo condensed 900
+   LAYOUT: digits centred full screen, small home button top-left opens a panel */
+:root{color-scheme:dark;--bg:#121212;--ink:#fff;--mut:#9a9a9a;--ac:#ff5a4e;--line:#2a2a2a;--panel:#1b1b1b;--big:#8f5cff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+.stage{position:fixed;inset:0;display:grid;place-items:center;cursor:pointer;user-select:none;-webkit-user-select:none}
+.time{font-family:Archivo,"Arial Narrow",Impact,sans-serif;font-weight:900;font-stretch:75%;font-variation-settings:"wdth" 75;font-size:min(27vw,48vh);line-height:1;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap;transition:opacity .3s}
+.paused .time{opacity:.45}
+.done .time{color:var(--ac);opacity:1}
+.hint{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));text-align:center;color:var(--mut);font-size:14px;pointer-events:none;transition:opacity .4s}
+.running .hint{opacity:0}
+.home{position:fixed;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));width:44px;height:44px;border-radius:12px;border:0;background:transparent;color:#5a5a5a;display:grid;place-items:center;cursor:pointer;z-index:5}
+.home:hover,.home:focus-visible{color:#ddd;background:#1f1f1f}
+.home svg{width:22px;height:22px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--big);outline-offset:2px}
+
+.panel{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:10}
+.panel.open{display:block}
+.sheet{position:absolute;top:0;left:0;bottom:0;width:min(420px,100%);background:var(--panel);padding:max(18px,env(safe-area-inset-top)) 20px 24px max(20px,env(safe-area-inset-left));overflow-y:auto}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+h2{font-size:20px;margin:0}
+h3{font-size:16px;margin:22px 0 10px}
+.x{width:44px;height:44px;border:0;border-radius:12px;background:#262626;color:#fff;font-size:22px;cursor:pointer}
+.info{color:var(--mut);margin:0 0 4px;font-size:15px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.btn{min-height:46px;padding:0 18px;border-radius:999px;border:2px solid var(--ac);background:var(--ac);color:#fff;font:600 16px Outfit,sans-serif;cursor:pointer}
+.btn.ghost{background:transparent;border-color:#3a3a3a}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;align-items:end;height:150px}
+.d{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
+.bar{width:100%;border-radius:6px 6px 3px 3px;background:#333}
+.d.today .bar{background:var(--ac)}
+.d.past .bar{opacity:.45}
+.d.mega .bar{background:var(--big)}
+.d b{font-size:13px;white-space:nowrap}
+.d span{font-size:13px;color:var(--mut)}
+.d.today span{color:#fff;font-weight:600}
+.cyc{display:flex;gap:6px;margin:16px 0 8px}
+.cyc i{flex:1;height:8px;border-radius:4px;background:var(--line)}
+.cyc i.on{background:var(--ac)}
+label{display:block;font-size:15px;margin-bottom:6px}
+input{font:16px Outfit,sans-serif;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #3a3a3a;background:#121212;color:#fff}
+.note{color:var(--mut);font-size:14px;margin:6px 0 0}
+</style>
+</head>
+<body>
+<button class="home" id="home" aria-label="Menü">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>
+</button>
+
+<div class="stage paused" id="stage" role="button" aria-label="Başlat veya duraklat">
+  <div class="time" id="time">0:00:00</div>
+</div>
+<div class="hint" id="hint">Başlatmak için dokun</div>
+
+<div class="panel" id="panel">
+  <div class="sheet" role="dialog" aria-label="Sayaç ayrıntıları">
+    <div class="top"><h2 id="ptitle">Bugün</h2><button class="x" id="close" aria-label="Kapat">×</button></div>
+    <p class="info" id="clock"></p>
+    <p class="info" id="today"></p>
+    <div class="btns">
+      <button class="btn" id="toggle">Başlat</button>
+      <button class="btn ghost" id="reset">Bugünü sıfırla</button>
+      <button class="btn ghost" id="fs">Tam ekran</button>
+    </div>
+
+    <h3 id="wtitle">Bu hafta</h3>
+    <div class="week" id="week"></div>
+    <div class="cyc" id="cyc"></div>
+    <p class="note" id="cnote"></p>
+
+    <h3>Ayarlar</h3>
+    <label for="anchor">4 haftalık döngünün başladığı pazartesi</label>
+    <input type="date" id="anchor">
+    <p class="note" id="anote"></p>
+  </div>
+</div>
+
+<script>
+{
+const OFF = 4*3600e3, DAY = 864e5;          // Azerbaycan: UTC+4, yaz saati yok
+const NAMES = ['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];
+const LONG = ['Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi','Pazar'];
+const $ = id => document.getElementById(id);
+
+const load = () => { try { return JSON.parse(localStorage.getItem('haftaSayac')) || {}; } catch(e){ return {}; } };
+let st = load();
+const save = () => { try { localStorage.setItem('haftaSayac', JSON.stringify(st)); } catch(e){} };
+
+const bakuDay = ms => Math.floor((ms + OFF) / DAY);
+const dow = d => ((d + 3) % 7 + 7) % 7;      // 0 = Pazartesi
+const dayFromISO = s => Math.floor(Date.parse(s + 'T00:00:00Z') / DAY);
+const isoFromDay = d => new Date(d * DAY).toISOString().slice(0,10);
+if (!st.anchor) st.anchor = '2026-11-23';
+
+const cycleWeek = d => ((Math.floor((d - dayFromISO(st.anchor)) / 7) % 4) + 4) % 4;
+const budgetH = d => (dow(d) === 6 && cycleWeek(d) === 3) ? 12 : dow(d) + 1;
+
+const fmt = ms => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
+  return h + ':' + String(m).padStart(2,'0') + ':' + String(x).padStart(2,'0');
+};
+const remaining = now => st.running ? st.left - (now - st.since) : st.left;
+
+let wake = null;
+async function keepAwake(on){
+  try {
+    if (on && !wake && navigator.wakeLock) wake = await navigator.wakeLock.request('screen');
+    if (!on && wake) { await wake.release(); wake = null; }
+  } catch(e){ wake = null; }
+}
+
+function ensureDay(now){
+  const d = bakuDay(now);
+  if (st.day !== d) {
+    st.day = d; st.left = budgetH(d) * 3600e3; st.running = false; st.since = 0;
+    save(); renderWeek();
+  }
+}
+
+function renderWeek(){
+  const today = st.day, mon = today - dow(today), wk = cycleWeek(today);
+  $('week').innerHTML = NAMES.map((n,i) => {
+    const d = mon + i, h = budgetH(d);
+    const cls = ['d', d === today ? 'today' : d < today ? 'past' : '', h === 12 ? 'mega' : ''].join(' ');
+    return `<div class="${cls}"><b>${h} sa</b><div class="bar" style="height:${h/12*100}px"></div><span>${n}</span></div>`;
+  }).join('');
+  $('wtitle').textContent = `Bu hafta · döngünün ${wk+1}. haftası`;
+  $('cyc').innerHTML = [0,1,2,3].map(i => `<i class="${i<=wk?'on':''}"></i>`).join('');
+  const toBig = (3 - wk) * 7 + (6 - dow(today));
+  $('cnote').textContent = toBig === 0 ? 'Bugün 12 saatlik büyük pazar!' :
+    `12 saatlik pazar: ${isoFromDay(today + toBig).split('-').reverse().join('.')} (${toBig} gün sonra)`;
+}
+
+function tick(){
+  const now = Date.now();
+  ensureDay(now);
+  let left = remaining(now);
+  if (left <= 0 && st.running) {
+    st.left = 0; st.running = false; save(); left = 0; keepAwake(false);
+    try { navigator.vibrate && navigator.vibrate([300,150,300]); } catch(e){}
+  }
+  $('time').textContent = fmt(left);
+  const stage = $('stage');
+  stage.classList.toggle('done', left <= 0);
+  stage.classList.toggle('paused', !st.running && left > 0);
+  document.body.classList.toggle('running', !!st.running);
+  $('hint').textContent = left <= 0 ? 'Bugünlük süre bitti · gece yarısı yenilenir' : 'Başlatmak için dokun';
+  $('toggle').textContent = st.running ? 'Duraklat' : 'Başlat';
+  $('toggle').disabled = left <= 0;
+  $('ptitle').textContent = LONG[dow(st.day)];
+  $('today').textContent = `Bugünkü süre: ${budgetH(st.day)} saat · kalan ${fmt(left)}`;
+  const b = new Date(now + OFF);
+  $('clock').textContent = 'Bakü saati ' + [b.getUTCHours(),b.getUTCMinutes(),b.getUTCSeconds()].map(v=>String(v).padStart(2,'0')).join(':');
+}
+
+function toggle(){
+  const now = Date.now();
+  if (st.running) { st.left = remaining(now); st.running = false; keepAwake(false); }
+  else if (st.left > 0) { st.running = true; st.since = now; keepAwake(true); }
+  save(); tick();
+}
+
+$('stage').addEventListener('click', toggle);
+$('toggle').addEventListener('click', toggle);
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' && !$('panel').classList.contains('open')) { e.preventDefault(); toggle(); }
+  if (e.key === 'Escape') $('panel').classList.remove('open');
+});
+$('home').addEventListener('click', () => { renderWeek(); tick(); $('panel').classList.add('open'); });
+$('close').addEventListener('click', () => $('panel').classList.remove('open'));
+$('panel').addEventListener('click', e => { if (e.target.id === 'panel') $('panel').classList.remove('open'); });
+$('reset').addEventListener('click', () => { st.left = budgetH(st.day) * 3600e3; st.running = false; keepAwake(false); save(); tick(); });
+$('fs').addEventListener('click', async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch(e){ $('anote').textContent = 'Tam ekran bu görünümde desteklenmiyor.'; }
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && st.running) keepAwake(true); });
+
+$('anchor').value = st.anchor;
+$('anchor').addEventListener('change', e => {
+  const v = e.target.value; if (!v) return;
+  if (dow(dayFromISO(v)) !== 0) { $('anote').textContent = 'Lütfen bir pazartesi seçin.'; e.target.value = st.anchor; return; }
+  $('anote').textContent = '';
+  st.anchor = v; st.day = null; save(); tick();
+});
+
+tick();
+setInterval(tick, 1000);
+}
+</script>
+</body>
+</html>
