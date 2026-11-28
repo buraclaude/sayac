@@ -64,7 +64,7 @@ h3{font-size:16px;margin:22px 0 10px}
 .cyc i{flex:1;height:8px;border-radius:4px;background:var(--line)}
 .cyc i.on{background:var(--ac)}
 label{display:block;font-size:15px;margin-bottom:6px}
-input{font:16px Outfit,sans-serif;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #3a3a3a;background:#121212;color:#fff}
+input,select{font:16px Outfit,sans-serif;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #3a3a3a;background:#121212;color:#fff}
 .note{color:#9a9a9a;font-size:14px;margin:6px 0 0}
 </style>
 </head>
@@ -98,7 +98,10 @@ input{font:16px Outfit,sans-serif;min-height:44px;padding:0 12px;border-radius:1
     <p class="note" id="cnote"></p>
 
     <h3>Ayarlar</h3>
-    <label for="anchor">4 haftalık döngünün başladığı pazartesi</label>
+    <label for="tz">Ülke / saat dilimi</label>
+    <select id="tz"></select>
+    <p class="note" id="tznote"></p>
+    <label for="anchor" style="margin-top:16px">4 haftalık döngünün başladığı pazartesi</label>
     <input type="date" id="anchor">
     <p class="note" id="anote"></p>
     <p class="note">Her 1 saat çalışmadan sonra 30 dakika mola verilir. Alarmın duyulması için sayfa açık kalmalı ve telefonun sesi açık olmalı.</p>
@@ -107,7 +110,7 @@ input{font:16px Outfit,sans-serif;min-height:44px;padding:0 12px;border-radius:1
 
 <script>
 {
-const OFF = 4*3600e3, DAY = 864e5;          // Azerbaycan: UTC+4, yaz saati yok
+const DAY = 864e5;
 const WORK = 3600e3, BREAK = 30*60e3;       // 1 saat çalışma, 30 dk mola
 const NAMES = ['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];
 const LONG = ['Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi','Pazar'];
@@ -117,7 +120,48 @@ const load = () => { try { return JSON.parse(localStorage.getItem('haftaSayac'))
 let st = load();
 const save = () => { try { localStorage.setItem('haftaSayac', JSON.stringify(st)); } catch(e){} };
 
-const bakuDay = ms => Math.floor((ms + OFF) / DAY);
+/* ---------- Ülke / saat dilimi ---------- */
+const COUNTRIES = [
+ ['Azerbaycan','Asia/Baku'],['Türkiye','Europe/Istanbul'],['Almanya','Europe/Berlin'],['Amerika – New York','America/New_York'],
+ ['Amerika – Chicago','America/Chicago'],['Amerika – Denver','America/Denver'],['Amerika – Los Angeles','America/Los_Angeles'],
+ ['Arjantin','America/Argentina/Buenos_Aires'],['Arnavutluk','Europe/Tirane'],['Avustralya – Sidney','Australia/Sydney'],
+ ['Avustralya – Perth','Australia/Perth'],['Avusturya','Europe/Vienna'],['Bangladeş','Asia/Dhaka'],['Belarus','Europe/Minsk'],
+ ['Belçika','Europe/Brussels'],['Birleşik Arap Emirlikleri','Asia/Dubai'],['Birleşik Krallık','Europe/London'],
+ ['Bosna-Hersek','Europe/Sarajevo'],['Brezilya – São Paulo','America/Sao_Paulo'],['Bulgaristan','Europe/Sofia'],
+ ['Cezayir','Africa/Algiers'],['Çekya','Europe/Prague'],['Çin','Asia/Shanghai'],['Danimarka','Europe/Copenhagen'],
+ ['Endonezya – Cakarta','Asia/Jakarta'],['Estonya','Europe/Tallinn'],['Fas','Africa/Casablanca'],['Filipinler','Asia/Manila'],
+ ['Finlandiya','Europe/Helsinki'],['Fransa','Europe/Paris'],['Güney Afrika','Africa/Johannesburg'],['Güney Kore','Asia/Seoul'],
+ ['Gürcistan','Asia/Tbilisi'],['Hindistan','Asia/Kolkata'],['Hollanda','Europe/Amsterdam'],['Irak','Asia/Baghdad'],
+ ['İran','Asia/Tehran'],['İrlanda','Europe/Dublin'],['İspanya','Europe/Madrid'],['İsrail','Asia/Jerusalem'],['İsveç','Europe/Stockholm'],
+ ['İsviçre','Europe/Zurich'],['İtalya','Europe/Rome'],['Japonya','Asia/Tokyo'],['Kanada – Toronto','America/Toronto'],
+ ['Kanada – Vancouver','America/Vancouver'],['Katar','Asia/Qatar'],['Kazakistan','Asia/Almaty'],['Kırgızistan','Asia/Bishkek'],
+ ['Kolombiya','America/Bogota'],['Kosova','Europe/Belgrade'],['Kuveyt','Asia/Kuwait'],['Kuzey Kıbrıs','Asia/Nicosia'],
+ ['Letonya','Europe/Riga'],['Litvanya','Europe/Vilnius'],['Lübnan','Asia/Beirut'],['Macaristan','Europe/Budapest'],
+ ['Makedonya','Europe/Skopje'],['Malezya','Asia/Kuala_Lumpur'],['Meksika','America/Mexico_City'],['Mısır','Africa/Cairo'],
+ ['Moldova','Europe/Chisinau'],['Nijerya','Africa/Lagos'],['Norveç','Europe/Oslo'],['Özbekistan','Asia/Tashkent'],
+ ['Pakistan','Asia/Karachi'],['Polonya','Europe/Warsaw'],['Portekiz','Europe/Lisbon'],['Romanya','Europe/Bucharest'],
+ ['Rusya – Moskova','Europe/Moscow'],['Rusya – Yekaterinburg','Asia/Yekaterinburg'],['Rusya – Vladivostok','Asia/Vladivostok'],
+ ['Sırbistan','Europe/Belgrade'],['Singapur','Asia/Singapore'],['Slovakya','Europe/Bratislava'],['Slovenya','Europe/Ljubljana'],
+ ['Suriye','Asia/Damascus'],['Suudi Arabistan','Asia/Riyadh'],['Şili','America/Santiago'],['Tacikistan','Asia/Dushanbe'],
+ ['Tayland','Asia/Bangkok'],['Tunus','Africa/Tunis'],['Türkmenistan','Asia/Ashgabat'],['Ukrayna','Europe/Kyiv'],
+ ['Ürdün','Asia/Amman'],['Vietnam','Asia/Ho_Chi_Minh'],['Yeni Zelanda','Pacific/Auckland'],['Yunanistan','Europe/Athens']
+];
+if (!st.tz) { st.tz = 'Asia/Baku'; st.tzName = 'Azerbaycan'; }
+const fmts = {};
+function fmtr(tz){
+  try { return fmts[tz] || (fmts[tz] = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23',
+    year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' })); }
+  catch(e){ return fmtr('Asia/Baku'); }
+}
+function parts(ms){
+  const o = {}; for (const p of fmtr(st.tz).formatToParts(new Date(ms))) o[p.type] = +p.value;
+  return o;
+}
+function offs(ms){
+  const p = parts(ms);
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second) - Math.floor(ms / 1000) * 1000;
+}
+const bakuDay = ms => Math.floor((ms + offs(ms)) / DAY);
 const dow = d => ((d + 3) % 7 + 7) % 7;      // 0 = Pazartesi
 const dayFromISO = s => Math.floor(Date.parse(s + 'T00:00:00Z') / DAY);
 const isoFromDay = d => new Date(d * DAY).toISOString().slice(0,10);
@@ -245,8 +289,8 @@ function tick(){
   $('today').textContent = `Bugünkü süre: ${budgetH(st.day)} saat · kalan ${fmtH(left)}`;
   $('next').textContent = brk ? `Moladasın · ${fmt(st.breakEnd - now)} sonra alarm çalacak` :
     left > st.chunk - el(now) ? `Sonraki molaya ${fmt(st.chunk - el(now))} çalışma var` : 'Bugün başka mola yok';
-  const b = new Date(now + OFF);
-  $('clock').textContent = 'Bakü saati ' + [b.getUTCHours(),b.getUTCMinutes(),b.getUTCSeconds()].map(v=>String(v).padStart(2,'0')).join(':');
+  const b = parts(now);
+  $('clock').textContent = st.tzName + ' saati ' + [b.hour % 24, b.minute, b.second].map(v=>String(v).padStart(2,'0')).join(':');
 }
 
 function toggle(){
@@ -285,6 +329,26 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && (st.running || st.mode === 'break')) keepAwake(true);
 });
 
+{
+  const sel = $('tz');
+  const opts = [...COUNTRIES].sort((a,b) => a[0].localeCompare(b[0], 'tr'));
+  let all = [];
+  try { all = Intl.supportedValuesOf('timeZone'); } catch(e){}
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+  sel.innerHTML = '<optgroup label="Ülkeler">' + opts.map(([n,z]) => `<option value="${esc(z)}|${esc(n)}">${esc(n)}</option>`).join('') + '</optgroup>' +
+    (all.length ? '<optgroup label="Tüm saat dilimleri">' + all.map(z => `<option value="${esc(z)}|${esc(z.split('/').pop().replace(/_/g,' '))}">${esc(z.replace(/_/g,' '))}</option>`).join('') + '</optgroup>' : '');
+  sel.value = st.tz + '|' + st.tzName;
+  if (sel.selectedIndex < 0) sel.value = 'Asia/Baku|Azerbaycan';
+  const note = () => {
+    const o = offs(Date.now()) / 36e5, sign = o >= 0 ? '+' : '−', a = Math.abs(o);
+    $('tznote').textContent = `UTC${sign}${Math.floor(a)}${a % 1 ? ':' + String(Math.round(a % 1 * 60)).padStart(2,'0') : ''} · gün bu saate göre gece 00:00'da yenilenir`;
+  };
+  note();
+  sel.addEventListener('change', () => {
+    const [z, n] = sel.value.split('|');
+    st.tz = z; st.tzName = n; save(); note(); renderWeek(); tick();
+  });
+}
 $('anchor').value = st.anchor;
 $('anchor').addEventListener('change', e => {
   const v = e.target.value; if (!v) return;
