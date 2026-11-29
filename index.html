@@ -66,11 +66,38 @@ h3{font-size:16px;margin:22px 0 10px}
 label{display:block;font-size:15px;margin-bottom:6px}
 input,select{font:16px Outfit,sans-serif;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #3a3a3a;background:#121212;color:#fff}
 .note{color:#9a9a9a;font-size:14px;margin:6px 0 0}
+.chip{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));height:44px;padding:0 12px;border:0;border-radius:12px;background:transparent;color:#5a5a5a;display:flex;align-items:center;gap:6px;font:600 17px Outfit,sans-serif;cursor:pointer;z-index:5}
+.chip svg{width:18px;height:22px}
+.chip.lit{color:var(--ac)}
+.brk .chip{color:#aaa}.brk .chip.lit{color:var(--ac)}
+.chip:hover,.chip:focus-visible{background:#1f1f1f}
+.srow{display:flex;align-items:baseline;gap:12px}
+.snum{font-family:Archivo,"Arial Narrow",Impact,sans-serif;font-weight:900;font-stretch:75%;font-variation-settings:"wdth" 75;font-size:72px;line-height:1;color:var(--ac)}
+.sgrid{display:grid;grid-template-columns:2.6em repeat(7,minmax(0,1fr));gap:4px;font-size:12px;margin-top:12px}
+.sgrid .h{color:#9a9a9a;text-align:center}
+.sgrid .wl{color:#9a9a9a;align-self:center}
+.cell{aspect-ratio:1;border-radius:6px;background:#2a2a2a;display:grid;place-items:center;color:#9a9a9a;font-size:11px}
+.cell.l1{background:#5c2f2b}.cell.l2{background:#a8453d;color:#fff}.cell.l3{background:var(--ac);color:#fff}
+.cell.fz{background:#4fb3ff;color:#fff}
+.cell.fut{background:transparent;border:1px dashed #333}
+.cell.mega{box-shadow:inset 0 0 0 2px var(--big)}
+.cell.now{outline:2px solid #fff;outline-offset:1px}
+.legend{display:flex;gap:10px;flex-wrap:wrap;color:#9a9a9a;font-size:12px;margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px}
+.badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.badges span{border:1px solid #3a3a3a;border-radius:999px;padding:4px 10px;font-size:13px;color:#6a6a6a;white-space:nowrap}
+.badges span.on{border-color:var(--ac);color:#fff}
+.btn:disabled{opacity:.4;cursor:default}
 </style>
 </head>
 <body>
 <button class="home" id="home" aria-label="Menü">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>
+</button>
+
+<button class="chip" id="chip" aria-label="Çalışma serisi">
+  <svg viewBox="0 0 100 130" aria-hidden="true"><path d="M50 4C58 30 88 46 88 84a38 38 0 0 1-76 0c0-20 10-32 20-42 2 12 8 18 14 20C44 40 40 22 50 4z" fill="currentColor"/></svg>
+  <span id="chipN">0</span>
 </button>
 
 <div class="stage paused" id="stage" role="button" aria-label="Başlat veya duraklat">
@@ -96,6 +123,15 @@ input,select{font:16px Outfit,sans-serif;min-height:44px;padding:0 12px;border-r
     <div class="week" id="week"></div>
     <div class="cyc" id="cyc"></div>
     <p class="note" id="cnote"></p>
+
+    <h3>Çalışma serisi</h3>
+    <div class="srow"><span class="snum" id="sNum">0</span><p class="info" id="sTxt"></p></div>
+    <p class="note" id="sBest"></p>
+    <div class="sgrid" id="sgrid"></div>
+    <div class="legend"><span><i style="background:#5c2f2b"></i>yarıdan az</span><span><i style="background:#a8453d"></i>yarıdan fazla</span><span><i style="background:var(--ac)"></i>tamam</span><span><i style="background:#4fb3ff"></i>donduruldu</span><span><i style="box-shadow:inset 0 0 0 2px var(--big)"></i>12 saat</span></div>
+    <div class="badges" id="badges"></div>
+    <div class="btns"><button class="btn ghost" id="frz">Bugünü dondur</button></div>
+    <p class="note" id="frzTxt"></p>
 
     <h3>Ayarlar</h3>
     <label for="tz">Ülke / saat dilimi</label>
@@ -166,6 +202,8 @@ const dow = d => ((d + 3) % 7 + 7) % 7;      // 0 = Pazartesi
 const dayFromISO = s => Math.floor(Date.parse(s + 'T00:00:00Z') / DAY);
 const isoFromDay = d => new Date(d * DAY).toISOString().slice(0,10);
 if (!st.anchor) st.anchor = '2026-11-23';
+if (!st.hist) st.hist = {};
+if (!st.frz) st.frz = {};
 if (!st.mode) st.mode = 'study';
 if (st.chunk == null) st.chunk = WORK;
 
@@ -182,6 +220,51 @@ const fmtH = ms => {
   return Math.floor(s/3600) + ':' + String(Math.floor(s%3600/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
 };
 const el = now => st.running ? now - st.since : 0;
+
+/* ---------- Çalışma serisi ---------- */
+const studied = (d, now) => d === st.day ? Math.max(0, budgetH(d) * 3600e3 - (st.left - el(now))) : (st.hist[d] || 0);
+const done = (d, now) => studied(d, now) >= budgetH(d) * 3600e3 - 1000;
+const safe = (d, now) => !!st.frz[d] || done(d, now);
+// Dondurulan gün seriyi korur ama sayıyı artırmaz
+function streak(now){
+  let d = st.day, n = 0;
+  if (!safe(d, now)) d--;
+  while (safe(d, now)) { if (done(d, now)) n++; d--; }
+  return n;
+}
+const monthOf = d => isoFromDay(d).slice(0,7);
+const frzUsed = d => Object.keys(st.frz).filter(k => monthOf(+k) === monthOf(d)).length;
+
+function renderStreak(now){
+  const n = streak(now);
+  if (n > (st.best || 0)) { st.best = n; save(); }
+  $('chipN').textContent = n;
+  $('chip').classList.toggle('lit', done(st.day, now));
+  if (!$('panel').classList.contains('open')) return;
+  $('sNum').textContent = n;
+  $('sTxt').textContent = n ? 'gündür zinciri kırmadın' : 'bugünün süresini bitirerek seriyi başlat';
+  $('sBest').textContent = `En uzun serin: ${st.best || 0} gün`;
+  const today = st.day, mon = today - dow(today);
+  const rows = ['<span></span>' + NAMES.map(x => `<span class="h">${x}</span>`).join('')];
+  for (let w = 7; w >= 0; w--) {
+    const m = mon - w * 7;
+    rows.push(`<span class="wl">${cycleWeek(m) + 1}. hf</span>` + [0,1,2,3,4,5,6].map(i => {
+      const d = m + i, b = budgetH(d) * 3600e3, s = studied(d, now);
+      let c = 'cell';
+      if (d > today) c += ' fut'; else if (st.frz[d]) c += ' fz'; else if (s >= b - 1000) c += ' l3'; else if (s >= b / 2) c += ' l2'; else if (s > 0) c += ' l1';
+      if (budgetH(d) === 12) c += ' mega'; if (d === today) c += ' now';
+      return `<span class="${c}">${budgetH(d)}</span>`;
+    }).join(''));
+  }
+  $('sgrid').innerHTML = rows.join('');
+  $('badges').innerHTML = [[3,'Isınma'],[7,'1 hafta'],[14,'2 hafta'],[28,'Tam döngü'],[50,'50 gün'],[100,'100 gün']]
+    .map(([k,l]) => `<span class="${(st.best || 0) >= k ? 'on' : ''}">${k} · ${l}</span>`).join('');
+  const left = 2 - frzUsed(today);
+  $('frz').textContent = st.frz[today] ? 'Dondurmayı kaldır' : 'Bugünü dondur';
+  $('frz').disabled = !st.frz[today] && (left <= 0 || done(today, now));
+  $('frzTxt').textContent = st.frz[today] ? 'Bugün donduruldu: serin bozulmaz ama artmaz. Yanlışlıkla bastıysan kaldırabilirsin, hakkın geri gelir.' :
+    `Hasta ya da çok yoğun olduğun bir gün seriyi korur. Bu ay ${left} hakkın kaldı.`;
+}
 
 /* ---------- Ses ---------- */
 let ctx = null, ring = null;
@@ -230,6 +313,7 @@ function ensureDay(now){
   const d = bakuDay(now);
   if (st.day !== d) {
     stopRing();
+    if (st.day != null) st.hist[st.day] = Math.round(studied(st.day, now));
     Object.assign(st, { day: d, left: budgetH(d) * 3600e3, running: false, since: 0, chunk: WORK, mode: 'study', alarm: false, breakEnd: 0 });
     save(); renderWeek();
   }
@@ -279,8 +363,11 @@ function tick(){
   const stage = $('stage');
   stage.classList.toggle('done', !brk && left <= 0);
   stage.classList.toggle('paused', !brk && !st.running && left > 0);
+  const late = parts(now).hour % 24 >= 20 && !st.frz[st.day];
   $('hint').textContent = st.alarm ? 'Mola bitti! Alarmı kapatıp başlamak için dokun' :
-    left <= 0 ? 'Bugünlük süre bitti · gece yarısı yenilenir' : 'Başlatmak için dokun';
+    left <= 0 ? `Bugünlük süre bitti · seri ${streak(now)} gün` :
+    late ? `Serin tehlikede! Gece yarısına kadar ${fmtH(left)} çalışman gerekiyor` : 'Başlatmak için dokun';
+  renderStreak(now);
   $('toggle').textContent = st.running ? 'Duraklat' : 'Başlat';
   $('toggle').hidden = brk;
   $('toggle').disabled = left <= 0;
@@ -311,7 +398,12 @@ document.addEventListener('keydown', e => {
   if (e.code === 'Space' && !$('panel').classList.contains('open')) { e.preventDefault(); toggle(); }
   if (e.key === 'Escape') $('panel').classList.remove('open');
 });
-$('home').addEventListener('click', () => { audio(); renderWeek(); tick(); $('panel').classList.add('open'); });
+$('home').addEventListener('click', () => { audio(); renderWeek(); $('panel').classList.add('open'); tick(); });
+$('chip').addEventListener('click', () => { audio(); renderWeek(); $('panel').classList.add('open'); tick(); });
+$('frz').addEventListener('click', () => {
+  if (st.frz[st.day]) delete st.frz[st.day]; else st.frz[st.day] = true;
+  save(); tick();
+});
 $('close').addEventListener('click', () => $('panel').classList.remove('open'));
 $('panel').addEventListener('click', e => { if (e.target.id === 'panel') $('panel').classList.remove('open'); });
 $('reset').addEventListener('click', () => {
