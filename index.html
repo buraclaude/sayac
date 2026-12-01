@@ -133,6 +133,13 @@ input,select{font:16px Outfit,sans-serif;min-height:44px;padding:0 12px;border-r
     <div class="btns"><button class="btn ghost" id="frz">Bugünü dondur</button></div>
     <p class="note" id="frzTxt"></p>
 
+    <h3>Cihazlar arası aktarım</h3>
+    <p class="note" style="margin:0 0 10px">Tabletteki serini bilgisayara (ya da tersine) taşımak için: eski cihazda <b>Kodu kopyala</b>'ya bas, kodu kendine mesaj at, yeni cihazda kutuya yapıştırıp <b>Aktar</b>'a bas.</p>
+    <div class="btns" style="margin-top:0"><button class="btn ghost" id="exp">Kodu kopyala</button></div>
+    <textarea id="code" rows="3" placeholder="Aktarım kodunu buraya yapıştır" style="width:100%;margin-top:10px;font:13px monospace;padding:10px;border-radius:10px;border:1px solid #3a3a3a;background:#121212;color:#fff"></textarea>
+    <div class="btns"><button class="btn" id="imp">Aktar</button></div>
+    <p class="note" id="cnote2"></p>
+
     <h3>Ayarlar</h3>
     <label for="tz">Ülke / saat dilimi</label>
     <select id="tz"></select>
@@ -403,6 +410,33 @@ $('chip').addEventListener('click', () => { audio(); renderWeek(); $('panel').cl
 $('frz').addEventListener('click', () => {
   if (st.frz[st.day]) delete st.frz[st.day]; else st.frz[st.day] = true;
   save(); tick();
+});
+/* ---------- Aktarım ---------- */
+$('exp').addEventListener('click', async () => {
+  const now = Date.now(), hist = Object.assign({}, st.hist);
+  hist[st.day] = Math.round(studied(st.day, now));
+  const data = { v: 1, day: st.day, left: st.left - el(now), hist, frz: st.frz, best: st.best || 0, anchor: st.anchor, tz: st.tz, tzName: st.tzName };
+  const code = 'SAYAC1:' + btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+  $('code').value = code;
+  try { await navigator.clipboard.writeText(code); $('cnote2').textContent = 'Kod kopyalandı. Kendine mesaj olarak gönder.'; }
+  catch(e){ $('code').select(); $('cnote2').textContent = 'Kod kutuda, seçip kopyala.'; }
+});
+$('imp').addEventListener('click', () => {
+  let d;
+  try { d = JSON.parse(decodeURIComponent(escape(atob($('code').value.trim().replace(/^SAYAC1:/, ''))))); }
+  catch(e){ $('cnote2').textContent = 'Kod okunamadı, tamamını kopyaladığından emin ol.'; return; }
+  if (!d || !d.hist) { $('cnote2').textContent = 'Bu bir sayaç kodu değil.'; return; }
+  const now = Date.now();
+  if (st.running) { const e = el(now); st.left -= e; st.chunk -= e; st.running = false; keepAwake(false); }
+  for (const k in d.hist) if (+k !== st.day) st.hist[k] = Math.max(st.hist[k] || 0, +d.hist[k] || 0);
+  for (const k in (d.frz || {})) st.frz[k] = true;
+  if (d.day === st.day && d.left < st.left) st.left = Math.max(0, d.left);
+  if (d.anchor) st.anchor = d.anchor;
+  if (d.tz) { st.tz = d.tz; st.tzName = d.tzName; }
+  st.best = Math.max(st.best || 0, d.best || 0);
+  save(); $('anchor').value = st.anchor; renderWeek(); tick();
+  $('cnote2').textContent = `Aktarıldı! Serin: ${streak(Date.now())} gün.`;
+  $('code').value = '';
 });
 $('close').addEventListener('click', () => $('panel').classList.remove('open'));
 $('panel').addEventListener('click', e => { if (e.target.id === 'panel') $('panel').classList.remove('open'); });
